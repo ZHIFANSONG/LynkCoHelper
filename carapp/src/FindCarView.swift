@@ -9,15 +9,21 @@ import SwiftUI
 import MapKit
 import UIKit
 
+// 固定深色配色（与 ContentView 主界面一致）
+private let pageBG = Color(red: 0.027, green: 0.031, blue: 0.040)
+private let cardBG2 = Color(red: 0.12, green: 0.13, blue: 0.15)
+private let lineColor = Color.white.opacity(0.08)
+private let mainText = Color.white
+private let subText = Color.white.opacity(0.52)
+
 struct FindCarView: View {
     @ObservedObject var store: CarStore
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         NavigationStack {
             ZStack {
-                Palette.bg(scheme).ignoresSafeArea()
+                pageBG.ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 14) {
                         mapCard
@@ -58,19 +64,19 @@ struct FindCarView: View {
                 VStack(spacing: 9) {
                     Image(systemName: "location.slash")
                         .font(.system(size: 26, weight: .light))
-                        .foregroundStyle(Palette.sub(scheme))
+                        .foregroundStyle(subText)
                     Text("车辆暂未上报位置")
                         .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(Palette.text(scheme))
+                        .foregroundStyle(mainText)
                     Text("车机处于休眠或地库无信号时会缺失，唤醒车辆后再刷新")
                         .font(.system(size: 10.5))
-                        .foregroundStyle(Palette.sub(scheme))
+                        .foregroundStyle(subText)
                         .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: 220)
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Palette.card2(scheme)))
+                    .fill(cardBG2))
             }
         }
     }
@@ -86,12 +92,12 @@ struct FindCarView: View {
                          ? String(format: "%.5f, %.5f", store.status.latitude, store.status.longitude)
                          : "车辆位置暂未上报")
                         .font(.system(size: 13, weight: .medium, design: .monospaced))
-                        .foregroundStyle(store.status.hasLocation ? Palette.text(scheme) : Palette.sub(scheme))
+                        .foregroundStyle(store.status.hasLocation ? mainText : subText)
                     Text(store.status.hasLocation
                          ? (store.status.posTrusted ? "定位可信" : "定位精度较低")
                          : "车机熄火或在地库时可能无定位")
                         .font(.system(size: 11))
-                        .foregroundStyle(Palette.sub(scheme))
+                        .foregroundStyle(subText)
                 }
                 Spacer()
                 Button {
@@ -144,7 +150,7 @@ struct FindCarView: View {
                     Text("车辆最后更新时间 \(store.status.updatedAgo)")
                         .font(.system(size: 11))
                 }
-                .foregroundStyle(store.status.isStale ? Color.orange : Palette.sub(scheme))
+                .foregroundStyle(store.status.isStale ? Color.orange : subText)
             }
         }
     }
@@ -159,8 +165,8 @@ struct FindCarView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 10)
                 .background(RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .stroke(Palette.line(scheme), lineWidth: 1))
-                .foregroundStyle(Palette.text(scheme))
+                    .stroke(lineColor, lineWidth: 1))
+                .foregroundStyle(mainText)
         }
         .buttonStyle(.plain)
         .disabled(store.busyAction != nil)

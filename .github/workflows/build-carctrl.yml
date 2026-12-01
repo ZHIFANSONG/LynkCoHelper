@@ -43,7 +43,7 @@ jobs:
             -framework SwiftUI -framework UIKit -framework SceneKit \
             -framework CoreGraphics -framework MapKit -framework CoreLocation \
             -framework Foundation \
-            "$SRC"/Api.swift "$SRC"/AppMain.swift "$SRC"/ContentView.swift \
+            "$SRC"/Api.swift "$SRC"/AppMain.swift "$SRC"/CommandConsole.swift "$SRC"/ContentView.swift \
             "$SRC"/Crypto.swift "$SRC"/Design.swift "$SRC"/ModelLoader.swift \
             "$SRC"/EnergyView.swift "$SRC"/FindCarView.swift "$SRC"/SettingsView.swift \
             "$SRC"/Models.swift

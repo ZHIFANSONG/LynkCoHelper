@@ -65,7 +65,8 @@ final class CarStore: ObservableObject {
         timer = nil
     }
 
-    func run(_ name: String, _ payload: [String: Any], successText: String) {
+    func run(_ name: String, _ payload: [String: Any], successText: String,
+             onFailure: (() -> Void)? = nil) {
         guard hasToken else {
             show("请先在设置里填入 accessToken", ok: false)
             Haptics.error()
@@ -89,6 +90,7 @@ final class CarStore: ObservableObject {
                 self.busyAction = nil
                 self.show(e.message, ok: false)
                 Haptics.error()
+                onFailure?()                       // ★ 预演动画回滚
             }
         }
     }
@@ -105,7 +107,8 @@ final class CarStore: ObservableObject {
     }
 
     /// 充电指令下发（走 /ms-charge-manage 充电域，不是 /remoteControl）
-    func runCharge(_ name: String, _ payload: [String: Any], successText: String) {
+    func runCharge(_ name: String, _ payload: [String: Any], successText: String,
+                   onFailure: (() -> Void)? = nil) {
         guard hasToken else {
             show("请先在设置里填入 accessToken", ok: false)
             Haptics.error()
@@ -129,6 +132,7 @@ final class CarStore: ObservableObject {
                 self.busyAction = nil
                 self.show(e.message, ok: false)
                 Haptics.error()
+                onFailure?()                       // ★ 预演动画回滚
             }
         }
     }
@@ -144,7 +148,8 @@ struct ContentView: View {
     @State private var showSettings = false
 
     /// 车模动作状态：由按钮驱动，3D 车模随之做出反应
-    @State private var carViewRef = CarViewModel()
+    /// @StateObject 才能订阅 @Published（sunroofOpened 变化要刷新 tile subtitle）
+    @StateObject private var carViewRef = CarViewModel()
     @State private var evMode = 0          // 0=百分比 1=剩余里程
     @State private var fuelMode = 0        // 0=百分比 1=剩余里程 2=剩余升数
     @State private var cloudCover = 0.3    // 云量 0..1，影响天空贴图与太阳强度
@@ -196,6 +201,7 @@ struct ContentView: View {
                     .padding(.top, 8)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .zIndex(9)
+                    .allowsHitTesting(false)     // toast 只是提示，不挡下面的按钮
             }
         }
         .onAppear {
@@ -221,6 +227,14 @@ struct ContentView: View {
             }
         }
         .onChange(of: store.status.latitude) { _ in fetchCloud() }
+        // ★ 真实状态回流 → 车模姿势对齐（衔接：指令下发后 3 秒刷新回的状态、
+        //   30 秒自动刷新、别处改的状态，车模都跟着回正，不再各演各的）
+        .onChange(of: store.status.trunkOpen) { open in
+            carViewRef.syncFromStatus(trunkOpen: open)
+        }
+        .onChange(of: store.status.doorOpenAny) { anyOpen in
+            carViewRef.syncFromStatus(doorsOpen: anyOpen)
+        }
         .sheet(isPresented: $showEnergy) {
             EnergyView(store: store).presentationDetents([.large])
         }
@@ -397,7 +411,7 @@ struct ContentView: View {
             .padding(.vertical, 9)
             .background(RoundedRectangle(cornerRadius: 14).fill(Palette.card(scheme)))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())                 // ★ 按压反馈
     }
 
     // MARK: 3D 车模（可拖动）
@@ -427,6 +441,7 @@ struct ContentView: View {
                                 cloud: cloudCover)
                     // ★ 不能 allowsHitTesting(false)，否则手指拖不动
                     .allowsHitTesting(true)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))   // 车模就位时淡入
             } else {
                 ProgressView().tint(Palette.sub(scheme))
             }
@@ -435,6 +450,7 @@ struct ContentView: View {
         }
         .frame(height: UIScreen.main.bounds.height * 0.46)
         .contentShape(Rectangle())
+        .animation(.easeOut(duration: 0.45), value: sceneModel.map { ObjectIdentifier(m: }) ?? nil)  // 加载完成过渡
     }
 
     private var paintChip: some View {
@@ -452,7 +468,7 @@ struct ContentView: View {
             .padding(.horizontal, 10).padding(.vertical, 6)
             .background(Capsule().fill(Palette.card2(scheme).opacity(0.85)))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
     }
 
     // MARK: 四个圆按钮
@@ -468,10 +484,11 @@ struct ContentView: View {
                 filled: !store.status.doorLocked
             ) {
                 let willUnlock = store.status.doorLocked
-                carViewRef.setDoors(open: willUnlock)
+                carViewRef.setDoors(open: willUnlock) // 预演
                 store.run("lock",
                           willUnlock ? CarCommand.unlock() : CarCommand.lock(),
-                          successText: willUnlock ? "解锁指令已发送" : "关锁指令已发送")
+                          successText: willUnlock ? "解锁指令已发送" : "关锁指令已发送",
+                          onFailure: { carViewRef.setDoors(open: false) })   // 失败回滚：关门
             }
 
             // 2 能源
@@ -495,7 +512,9 @@ struct ContentView: View {
                 store.run("find", CarCommand.flashHorn("horn-light-flash"), successText: "寻车指令已发送")
             }
 
-            // 4 后备箱 —— 车模尾门升起 + 下发
+            // 4 后备箱 —— 车模尾门升降 + 下发 RDU/RDL（trunk 逆向：trunk-re 2026-12-01）
+            //   主推组（commandType=0）：开=RDU 关=RDL，command 恒 "start"，
+            //   serviceParameters 恒 [{"key":"target","value":"trunk"}]
             CircleAction(
                 title: "后备箱",
                 icon: "car.side.rear.open",
@@ -504,8 +523,12 @@ struct ContentView: View {
                 filled: store.status.trunkOpen
             ) {
                 let open = !store.status.trunkOpen
-                carViewRef.setTrunk(open: open)
-                store.show(open ? "已展开后备箱模型（实车指令服务码待确认）" : "已收起后备箱模型", ok: true)
+                let before = store.status.trunkOpen
+                carViewRef.setTrunk(open: open)      // 预演
+                store.run("trunk",
+                          open ? CarCommand.trunkOpen() : CarCommand.trunkClose(),
+                          successText: open ? "后备箱开启指令已发送" : "后备箱关闭指令已发送",
+                          onFailure: { carViewRef.setTrunk(open: before) })   // 失败回滚
             }
         }
         .padding(.horizontal, 10)
@@ -633,7 +656,8 @@ struct ContentView: View {
                 let willOpen = !carViewRef.sunroofOpened
                 carViewRef.toggleSunroof()
                 store.run("sunroof", CarCommand.sunroof(open: willOpen),
-                          successText: willOpen ? "天窗开启指令已发送" : "天窗关闭指令已发送")
+                          successText: willOpen ? "天窗开启指令已发送" : "天窗关闭指令已发送",
+                          onFailure: { carViewRef.rollback(sunroofOpen: !willOpen) })
             }
         }
         .padding(.horizontal, 16)
@@ -749,6 +773,7 @@ struct FunctionTile: View {
     var action: () -> Void
 
     @Environment(\.colorScheme) private var scheme
+    @State private var pressed = false
 
     var body: some View {
         Button {
@@ -787,8 +812,20 @@ struct FunctionTile: View {
                             .strokeBorder(Palette.line(scheme), lineWidth: 0.8)
                     )
             )
+            .opacity(pressed ? 0.8 : 1.0)                    // ★ 按压反馈
+            .scaleEffect(pressed ? 0.98 : 1.0)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
+    }
+}
+
+/// 按压缩放 ButtonStyle：按下缩到 0.97，松手弹回（卡片/行通用）
+struct PressableButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
+            .opacity(configuration.isPressed ? 0.85 : 1.0)
+            .animation(.spring(response: 0.25, dampingFraction: 0.75), value: configuration.isPressed)
     }
 }
 
@@ -824,7 +861,7 @@ struct ListRow: View {
             .padding(.horizontal, 16)
             .frame(height: 52)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
     }
 }
 
@@ -852,6 +889,29 @@ final class CarViewModel: ObservableObject {
         view?.setSunroof(open: sunroofOpened)
     }
     func flash() { view?.flashLights() }
+
+    /// 真实车辆状态回流：把车模姿势拉回与实际一致（避免预演动画与实车脱节）
+    /// 与手动 set 的区别：状态没变就不动（不抢正在播的动画）。
+    func syncFromStatus(doorsOpen: Bool? = nil, trunkOpen: Bool? = nil) {
+        if let d = doorsOpen, d != self.doorsOpen {
+            self.doorsOpen = d
+            view?.setDoors(open: d)
+        }
+        if let t = trunkOpen, t != self.trunkOpen {
+            self.trunkOpen = t
+            view?.setTrunk(open: t)
+        }
+    }
+
+    /// 指令失败回滚：按钮点了先预演，网关报错就把动画退回去
+    func rollback(doorsOpen: Bool? = nil, trunkOpen: Bool? = nil, sunroofOpen: Bool? = nil) {
+        if let d = doorsOpen { setDoors(open: d) }
+        if let t = trunkOpen { setTrunk(open: t) }
+        if let s = sunroofOpen {
+            sunroofOpened = s
+            view?.setSunroof(open: s)
+        }
+    }
 }
 
 // MARK: - SceneKit 包装

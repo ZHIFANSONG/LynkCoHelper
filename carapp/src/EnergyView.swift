@@ -5,20 +5,26 @@
 
 import SwiftUI
 
+// 固定深色配色（与 ContentView 主界面一致）
+private let pageBG = Color(red: 0.027, green: 0.031, blue: 0.040)
+private let cardBG2 = Color(red: 0.12, green: 0.13, blue: 0.15)
+private let lineColor = Color.white.opacity(0.08)
+private let mainText = Color.white
+private let subText = Color.white.opacity(0.52)
+
 struct EnergyView: View {
     @ObservedObject var store: CarStore
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
 
     private var soc: Double { min(1, max(0, store.status.chargeLevel / 100)) }
-    private let fuelBlue = Color(red: 0.24, green: 0.55, blue: 0.98)
+    private let fuelBlue = Color(red: 0.16, green: 0.47, blue: 1.0)
 
     private var s: VehicleStatus { store.status }
 
     var body: some View {
         NavigationStack {
             ZStack {
-                Palette.bg(scheme).ignoresSafeArea()
+                pageBG.ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 14) {
                         ringCard
@@ -53,7 +59,7 @@ struct EnergyView: View {
             VStack(spacing: 14) {
                 ZStack {
                     Circle()
-                        .stroke(Palette.card2(scheme), lineWidth: 16)
+                        .stroke(cardBG2, lineWidth: 16)
                         .frame(width: 168, height: 168)
                     Circle()
                         .trim(from: 0, to: max(0.02, soc))
@@ -69,9 +75,9 @@ struct EnergyView: View {
                     VStack(spacing: 2) {
                         Text(String(format: "%.0f", s.chargeLevel))
                             .font(.system(size: 44, weight: .bold, design: .rounded))
-                            .foregroundStyle(Palette.text(scheme))
+                            .foregroundStyle(mainText)
                         Text("% 电量").font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Palette.sub(scheme))
+                            .foregroundStyle(subText)
                     }
                 }
                 .padding(.top, 4)
@@ -82,7 +88,7 @@ struct EnergyView: View {
                     divider
                     stat("燃油续航", String(format: "%.0f km", s.fuelRange), fuelBlue)
                     divider
-                    stat("综合续航", String(format: "%.0f km", s.totalRange), Palette.text(scheme))
+                    stat("综合续航", String(format: "%.0f km", s.totalRange), mainText)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -90,14 +96,14 @@ struct EnergyView: View {
     }
 
     private var divider: some View {
-        Rectangle().fill(Palette.line(scheme)).frame(width: 1, height: 26)
+        Rectangle().fill(lineColor).frame(width: 1, height: 26)
     }
 
     private func stat(_ k: String, _ v: String, _ c: Color) -> some View {
         VStack(spacing: 3) {
             Text(v).font(.system(size: 15, weight: .semibold, design: .rounded))
                 .foregroundStyle(c)
-            Text(k).font(.system(size: 10.5)).foregroundStyle(Palette.sub(scheme))
+            Text(k).font(.system(size: 10.5)).foregroundStyle(subText)
         }
         .frame(maxWidth: .infinity)
     }
@@ -110,12 +116,12 @@ struct EnergyView: View {
                 HStack {
                     Text("油电构成")
                         .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(Palette.text(scheme))
+                        .foregroundStyle(mainText)
                     Spacer()
                     Text(String(format: "电 %.0f%% · 油 %.0f%%",
                                 pct(s.distanceToEmpty), pct(s.fuelRange)))
                         .font(.system(size: 11.5))
-                        .foregroundStyle(Palette.sub(scheme))
+                        .foregroundStyle(subText)
                 }
                 GeometryReader { geo in
                     let w = geo.size.width
@@ -136,7 +142,7 @@ struct EnergyView: View {
                                 s.fuelLevel, s.chargeLevel))
                         .font(.system(size: 10.5))
                 }
-                .foregroundStyle(Palette.sub(scheme).opacity(0.85))
+                .foregroundStyle(subText.opacity(0.85))
             }
         }
     }
@@ -154,15 +160,15 @@ struct EnergyView: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Image(systemName: "bolt.car.fill")
-                        .foregroundStyle(s.chargeStatus == 1 ? Palette.brand : Palette.sub(scheme))
+                        .foregroundStyle(s.chargeStatus == 1 ? Palette.brand : subText)
                     Text(s.chargeStatus == 1 ? "正在充电" : "未充电")
                         .font(.system(size: 14.5, weight: .semibold))
-                        .foregroundStyle(Palette.text(scheme))
+                        .foregroundStyle(mainText)
                     Spacer()
                     if s.chargeStatus == 1 && s.timeToFull > 0 {
                         Text("\(s.timeToFull) 分钟充满")
                             .font(.system(size: 11.5))
-                            .foregroundStyle(Palette.sub(scheme))
+                            .foregroundStyle(subText)
                     }
                 }
                 HStack(spacing: 10) {
@@ -191,8 +197,8 @@ struct EnergyView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
                             .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(Palette.card2(scheme)))
-                            .foregroundStyle(Palette.text(scheme))
+                                .fill(cardBG2))
+                            .foregroundStyle(mainText)
                     }
                     .buttonStyle(.plain)
                 }
@@ -223,8 +229,8 @@ struct EnergyView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 9)
                             .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(Palette.card2(scheme)))
-                            .foregroundStyle(Palette.text(scheme))
+                                .fill(cardBG2))
+                            .foregroundStyle(mainText)
                     }
                     .buttonStyle(.plain)
                     .disabled(store.busyAction == "lidOpen")
@@ -241,11 +247,11 @@ struct EnergyView: View {
                 HStack {
                     Text("平均能耗")
                         .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(Palette.text(scheme))
+                        .foregroundStyle(mainText)
                     Spacer()
                     Text("来自车端实时数据")
                         .font(.system(size: 10))
-                        .foregroundStyle(Palette.sub(scheme).opacity(0.7))
+                        .foregroundStyle(subText.opacity(0.7))
                 }
                 HStack(spacing: 10) {
                     metricBox(icon: "bolt.fill",
@@ -264,12 +270,12 @@ struct EnergyView: View {
                               value: String(format: "%.0f", s.avgSpeed),
                               unit: "km/h",
                               label: "平均车速",
-                              tint: Palette.text(scheme))
+                              tint: mainText)
                     metricBox(icon: "road.lanes",
                               value: String(format: "%.0f", s.trip2),
                               unit: "km",
                               label: "本次行程",
-                              tint: Palette.text(scheme))
+                              tint: mainText)
                 }
             }
         }
@@ -286,16 +292,16 @@ struct EnergyView: View {
             HStack(alignment: .lastTextBaseline, spacing: 3) {
                 Text(value)
                     .font(.system(size: 19, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Palette.text(scheme))
+                    .foregroundStyle(mainText)
                 Text(unit)
                     .font(.system(size: 9))
-                    .foregroundStyle(Palette.sub(scheme))
+                    .foregroundStyle(subText)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 11).padding(.vertical, 10)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(Palette.card2(scheme)))
+            .fill(cardBG2))
     }
 
     // MARK: 里程构成
@@ -306,11 +312,11 @@ struct EnergyView: View {
                 HStack {
                     Text("里程")
                         .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(Palette.text(scheme))
+                        .foregroundStyle(mainText)
                     Spacer()
                     Text(String(format: "总计 %.0f km", s.odometer))
                         .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                        .foregroundStyle(Palette.sub(scheme))
+                        .foregroundStyle(subText)
                 }
                 mileageRow("纯电行驶", s.odoEv, Palette.brand, s.odometer)
                 mileageRow("燃油行驶", s.odoFuel, fuelBlue, s.odometer)
@@ -327,16 +333,16 @@ struct EnergyView: View {
         VStack(spacing: 5) {
             HStack {
                 Circle().fill(c).frame(width: 7, height: 7)
-                Text(name).font(.system(size: 11.5)).foregroundStyle(Palette.sub(scheme))
+                Text(name).font(.system(size: 11.5)).foregroundStyle(subText)
                 Spacer()
                 Text(String(format: "%.0f km", v))
                     .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                    .foregroundStyle(Palette.text(scheme))
+                    .foregroundStyle(mainText)
             }
             GeometryReader { geo in
                 let ratio = total > 0 ? min(1, max(0, v / total)) : 0
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Palette.card2(scheme)).frame(height: 5)
+                    Capsule().fill(cardBG2).frame(height: 5)
                     Capsule().fill(c).frame(width: max(2, geo.size.width * ratio), height: 5)
                 }
             }
@@ -346,9 +352,9 @@ struct EnergyView: View {
 
     private func smallStat(_ k: String, _ v: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(k).font(.system(size: 10)).foregroundStyle(Palette.sub(scheme))
+            Text(k).font(.system(size: 10)).foregroundStyle(subText)
             Text(v).font(.system(size: 13, weight: .semibold, design: .rounded))
-                .foregroundStyle(Palette.text(scheme))
+                .foregroundStyle(mainText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -360,7 +366,7 @@ struct EnergyView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("胎压")
                     .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(Palette.text(scheme))
+                    .foregroundStyle(mainText)
                 HStack(spacing: 10) {
                     tyre("左前", s.tyreFL, s.tyreTempFL)
                     tyre("右前", s.tyreFR, s.tyreTempFR)
@@ -376,16 +382,16 @@ struct EnergyView: View {
     private func tyre(_ name: String, _ kpa: Double, _ temp: Double) -> some View {
         let ok = kpa >= 260 && kpa <= 300
         return VStack(spacing: 3) {
-            Text(name).font(.system(size: 10.5)).foregroundStyle(Palette.sub(scheme))
+            Text(name).font(.system(size: 10.5)).foregroundStyle(subText)
             Text(String(format: "%.0f", kpa))
                 .font(.system(size: 17, weight: .semibold, design: .rounded))
-                .foregroundStyle(ok ? Palette.text(scheme) : Color.orange)
+                .foregroundStyle(ok ? mainText : Color.orange)
             Text("kPa · \(Int(temp))°")
-                .font(.system(size: 9.5)).foregroundStyle(Palette.sub(scheme).opacity(0.8))
+                .font(.system(size: 9.5)).foregroundStyle(subText.opacity(0.8))
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 9)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(Palette.card2(scheme)))
+            .fill(cardBG2))
     }
 }

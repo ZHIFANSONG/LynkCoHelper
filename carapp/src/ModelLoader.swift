@@ -437,12 +437,12 @@ final class CarSceneView: SCNView {
         cam.wantsHDR = true
         // ★ 光晕根因：bloom 阈值 0.9 太低、强度 0.28 太高 —— 漆面高光全被晕开。
         //   提高阈值到 1.35（只有太阳/灯珠超过），强度压半。
-        cam.bloomIntensity = 0.14
-        cam.bloomThreshold = 1.35
+        cam.bloomIntensity = 0.11
+        cam.bloomThreshold = 1.5
         cam.bloomBlurRadius = 8
-        cam.vignettingIntensity = 0.18
+        cam.vignettingIntensity = 0.14
         cam.vignettingPower = 1.8
-        cam.saturation = 1.04
+        cam.saturation = 1.07
         cam.contrast = 0.04
         cameraNode.camera = cam
         scene.rootNode.addChildNode(cameraNode)
@@ -473,20 +473,18 @@ final class CarSceneView: SCNView {
 
     // MARK: 动态天空场景（太阳位置 = f(车辆位置, 时间)，天气调制）
 
-    /// 当前外观模式（ContentView 对齐 UI 配色用）
+    /// 当前外观模式（保留接口；v0.8.5 起场景随真实太阳/时间走，不再按浅深色切换）
     var sceneDayMode = false {
         didSet {
             guard sceneDayMode != oldValue else { return }
             applySceneTheme()
         }
     }
-    private var skyNode: SCNNode?
     private var groundNode: SCNNode?
     private var roadNode: SCNNode?
     private var mirrorWrap: SCNNode?
     private var mirrorPivots: [String: SCNNode] = [:]
     private var sunNode: SCNNode?
-    private var sunDiscNode: SCNNode?
     private var resetWork: DispatchWorkItem?          // 固定镜头自动回归
     private var defaultYaw: Float = 2.52
     private var defaultPitch: Float = 0.20
@@ -495,9 +493,18 @@ final class CarSceneView: SCNView {
     private var envLon: Double = 113.70
     private var envCloud: Double = 0.3
 
-    /// UI 阶段不随定位或天气变化，避免滚动/刷新时重复渲染暮景。
+    /// 车辆位置/时间/天气变化时重渲太阳（动态太阳光线）。
+    /// ★ 去重：SwiftUI 每次刷新都会调 updateUIView，参数没变就跳过整段重渲。
     func applyEnvironment(lat: Double, lon: Double, cloud: Double) {
-        if scene != nil { return }
+        let newLat = lat != 0 ? lat : envLat
+        let newLon = lon != 0 ? lon : envLon
+        let newCloud = max(0, min(1, cloud))
+        if abs(newLat - envLat) < 1e-9, abs(newLon - envLon) < 1e-9,
+           abs(newCloud - envCloud) < 0.01 { return }
+        envLat = newLat
+        envLon = newLon
+        envCloud = newCloud
+        renderSky()
     }
 
     /// 时间流逝后重新渲染（太阳位置随时间走）
@@ -513,29 +520,14 @@ final class CarSceneView: SCNView {
     private func buildDuskRoadScene(_ scene: SCNScene) {
         let groundY: Float = 0            // 路面高度（车停在路面上）
 
-        // ---- 天空穹顶：大球内侧贴 sky 图 ----
-        let sky = SCNSphere(radius: 120)
-        sky.firstMaterial?.isDoubleSided = false
-        sky.firstMaterial?.cullMode = .front        // 只渲染内侧
-        let skyMat = SCNMaterial()
-        skyMat.diffuse.contents = CarSceneView.tex("sky_dusk")
-        skyMat.emission.contents = CarSceneView.tex("sky_dusk")
-        skyMat.emission.intensity = 1.0
-        skyMat.lightingModel = .constant           // 天空不受光，直接出图
-        skyMat.isDoubleSided = false
-        skyMat.cullMode = .front
-        sky.materials = [skyMat]
-        let skyN = SCNNode(geometry: sky)
-        skyN.position = SCNVector3(0, 0, 0)
-        // 让天空图的竖直中心线对准地平线：贴图 v=0.5 处是地平线
-        skyN.eulerAngles = SCNVector3(0, 0, 0)
-        scene.rootNode.addChildNode(skyN)
-        skyNode = skyN
+        // ---- 天空：不再用穹顶球贴图（与 SwiftUI 渐变拼接生硬），
+        //      scene 背景保持透明，页面渐变直接透出，远山负责把 SceneKit 几何
+        //      与页面渐变在地平线处"焊接"起来 ----
 
         // ---- 远山：两层起伏剪影（程序生成山脊线 mesh） ----
         addMountains(scene, groundY: groundY)
 
-        // ---- 地台：大理石微反射地面（车影用 mirrorWrap 镜像车叠加，"微微反射车辆类似大理石"）----
+        // ---- 地台：近黑大理石微反射地面（车影用 mirrorWrap 镜像车叠加）----
         let floorGeo = SCNPlane(width: 320, height: 320)
         let floorMat = SCNMaterial()
         floorMat.lightingModel = .physicallyBased
@@ -543,15 +535,15 @@ final class CarSceneView: SCNView {
             floorMat.diffuse.contents = marble
             floorMat.diffuse.wrapS = .repeat
             floorMat.diffuse.wrapT = .repeat
-            floorMat.diffuse.contentsTransform = SCNMatrix4MakeScale(7, 7, 1)   // 纹理平铺
+            floorMat.diffuse.contentsTransform = SCNMatrix4MakeScale(3, 3, 1)   // 平铺放大约 1m/块，纹理可辨
         } else {
-            floorMat.diffuse.contents = UIColor(red: 0.085, green: 0.088, blue: 0.105, alpha: 1)
+            floorMat.diffuse.contents = UIColor(red: 0.030, green: 0.032, blue: 0.040, alpha: 1)
         }
         floorMat.metalness.contents = 0.0
-        floorMat.roughness.contents = 0.26
-        floorMat.specular.contents = UIColor(white: 0.92, alpha: 1)
-        floorMat.transparency = 0.85                  // 微透：让倒影透出来 15%
-        floorMat.writesToDepthBuffer = false          // 不写深度，倒影才能透显
+        floorMat.roughness.contents = 0.16             // 更光洁：顶部柔光在地面拉出水平反光条
+        floorMat.specular.contents = UIColor(white: 0.90, alpha: 1)
+        floorMat.transparency = 0.90                    // 透 10% 给倒影，页面色漏得更少
+        floorMat.writesToDepthBuffer = false            // 不写深度，倒影才能透显
         floorGeo.materials = [floorMat]
         let floorN = SCNNode(geometry: floorGeo)
         floorN.eulerAngles.x = -.pi / 2
@@ -570,7 +562,7 @@ final class CarSceneView: SCNView {
         let ambient = SCNLight()
         ambient.type = .ambient
         ambient.color = UIColor(red: 0.92, green: 0.93, blue: 0.98, alpha: 1)   // 中性偏冷环境光
-        ambient.intensity = 260
+        ambient.intensity = 235
         let aNode = SCNNode()
         aNode.light = ambient
         scene.rootNode.addChildNode(aNode)
@@ -580,7 +572,7 @@ final class CarSceneView: SCNView {
         top.type = .area
         top.areaExtents = simd_float3(40, 20, 0)
         top.color = UIColor(red: 1.0, green: 0.98, blue: 0.95, alpha: 1)
-        top.intensity = 2200
+        top.intensity = 1900
         top.castsShadow = true
         top.shadowMode = .deferred
         top.shadowRadius = 10
@@ -609,19 +601,6 @@ final class CarSceneView: SCNView {
         sNode.look(at: SCNVector3Zero, up: SCNVector3(0, 1, 0), localFront: SCNVector3(0, 0, -1))
         scene.rootNode.addChildNode(sNode)
         sunNode = sNode                       // ★ 保存引用给 renderSky 用
-
-        // 太阳可见圆盘（renderSky 按方位角摆位）
-        let disc = SCNSphere(radius: 3.2)
-        let discMat = SCNMaterial()
-        discMat.lightingModel = .constant
-        discMat.emission.contents = UIColor(red: 1.0, green: 0.92, blue: 0.78, alpha: 1)
-        discMat.emission.intensity = 3
-        discMat.diffuse.contents = UIColor.black
-        disc.materials = [discMat]
-        let discNode = SCNNode(geometry: disc)
-        discNode.renderingOrder = -1
-        scene.rootNode.addChildNode(discNode)
-        sunDiscNode = discNode
 
         // 天空侧的冷色补光
         let skyFill = SCNLight()
@@ -677,39 +656,23 @@ final class CarSceneView: SCNView {
         return (elevation, azimuth)
     }
 
-    /// 固定暮景：天空、太阳、雾与环境反射保持同一视觉状态。
+    /// 车辆位置/时间/天气 → 太阳摆位、光色、光强、雾色（动态太阳光线）
     private func renderSky() {
         guard let scene = self.scene else { return }
+        let sunPos = solarPosition()
+        let el = sunPos.elevation
+        let az = sunPos.azimuth
         let cloud = envCloud
-        let el = 8.0
-
-        let skyName = "sky_dusk"
-        let envName = "env_dusk"
-        if let skyImg = CarSceneView.tex(skyName) {
-            skyNode?.geometry?.firstMaterial?.diffuse.contents = skyImg
-            skyNode?.geometry?.firstMaterial?.emission.contents = skyImg
-            skyNode?.geometry?.firstMaterial?.emission.intensity = 1.0 - 0.35 * cloud
-        }
-        // 天空球随方位角旋转：把贴图的暖光带转到太阳方向
-        skyNode?.eulerAngles = SCNVector3(0, 0, 0)
 
         // —— 太阳直射光：方向 = 真实高度角/方位角，颜色与强度随高度角/云量 ——
         if let sNode = sunNode, let sun = sNode.light {
             let elR = Float(sunElRad(el))
-            let azR = Float(218 * .pi / 180.0)
+            let azR = Float(az * .pi / 180.0)
             let d: Float = 80
             sNode.position = SCNVector3(d * cos(elR) * sin(azR),
                                         max(d * sin(elR), 6),      // 贴地平线时压低，避免穿地
                                         d * cos(elR) * cos(azR))
             sNode.look(at: SCNVector3Zero, up: SCNVector3(0, 1, 0), localFront: SCNVector3(0, 0, -1))
-
-            // 太阳圆盘同步摆位（贴在天空球内侧）
-            if let disc = sunDiscNode {
-                let dd: Float = 112
-                disc.position = SCNVector3(dd * cos(elR) * sin(azR),
-                                           max(dd * sin(elR), 2),
-                                           dd * cos(elR) * cos(azR))
-            }
 
             // 高度角 0°→90°：日落橙 → 正午暖白
             let t = CGFloat(min(1, max(0, el / 55.0)))
@@ -721,14 +684,16 @@ final class CarSceneView: SCNView {
             sun.intensity = 560 * elevGain * (1.0 - 0.45 * CGFloat(cloud))
         }
 
-        // —— 雾 / 环境反射随天空档位 ——
-        // 雾与地面固定融入暮景，不随实时天空档位跳变。
-        let fog = UIColor(red: 0.19, green: 0.14, blue: 0.19, alpha: 1)
-        scene.fogColor = fog
+        // —— 雾：远山与远处地面融进页面的地平线暖色带 ——
+        let t = CGFloat(min(1, max(0, el / 45.0)))
+        let duskFog = UIColor(red: 0.30, green: 0.19, blue: 0.16, alpha: 1)
+        let dayFog = UIColor(red: 0.42, green: 0.44, blue: 0.52, alpha: 1)
+        scene.fogColor = blend(duskFog, dayFog, t)
 
-        if let envImg = CarSceneView.tex(envName) {
+        // —— 环境反射（车漆温润的主角）——
+        if let envImg = CarSceneView.tex(envName(forElevation: el)) {
             scene.lightingEnvironment.contents = envImg
-            scene.lightingEnvironment.intensity = (1.7 - 0.5 * CGFloat(cloud)) * (el > 10 ? 1.0 : 0.85)
+            scene.lightingEnvironment.intensity = (1.9 - 0.5 * CGFloat(cloud)) * (el > 10 ? 1.0 : 0.85)
         } else if let cube = CarSceneView.loadEnvCube() {
             scene.lightingEnvironment.contents = cube
             scene.lightingEnvironment.intensity = 1.0
@@ -736,6 +701,11 @@ final class CarSceneView: SCNView {
             scene.lightingEnvironment.contents = CarSceneView.makeEnvMap()
             scene.lightingEnvironment.intensity = 0.9
         }
+    }
+
+    /// 高度角高用白天环境图，低用暮色环境图
+    private func envName(forElevation el: Double) -> String {
+        el > 10 ? "env_day" : "env_dusk"
     }
 
     private func sunElRad(_ el: Double) -> Double { el * .pi / 180.0 }
@@ -840,7 +810,7 @@ final class CarSceneView: SCNView {
         mirror.position = SCNVector3(0, -carRoot.position.y, 0)
         let clone = built.0.clone()
         mirror.addChildNode(clone)
-        mirror.opacity = 0.16                 // 微弱倒影
+        mirror.opacity = 0.35                 // 倒影（地台 transparency 0.90 遮掉后有效约 3.5%，依旧克制）
         mirror.renderingOrder = 1             // 先画倒影，地台(2)盖上去
         mirror.enumerateHierarchy { n, _ in
             n.castsShadow = false
@@ -892,7 +862,7 @@ final class CarSceneView: SCNView {
             SCNTransaction.commit()
         }
         resetWork = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4.0, execute: w)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 7.0, execute: w)
     }
 
     private func applyCamera(animated: Bool) {
@@ -918,13 +888,13 @@ final class CarSceneView: SCNView {
 
     // MARK: 手势
 
-    /// 拖动跟手：手势从触点一开始就响应（SCNView 默认会等识别失败才给滚动手势，
-    /// 这里放宽阈值让横向/斜向拖动都直接转视角）
+    /// 拖动跟手：车模占主界面主体，拖动即转视角（velocity 判向在手指刚落下时
+    /// 常为 ~0 导致「没反应」，直接认领更跟手）
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
         if let p = g as? UIPanGestureRecognizer {
             let v = p.velocity(in: self)
-            // 只要是以横向为主的拖动就转视角；纯纵向留给外层 ScrollView 翻页
-            return abs(v.x) > abs(v.y) * 0.4
+            // 近乎纯纵向且向下的慢拖留给外层 ScrollView；其余一律转车
+            if abs(v.x) < abs(v.y) * 0.25 && v.y > 1200 { return false }
         }
         return true
     }
@@ -937,24 +907,24 @@ final class CarSceneView: SCNView {
             yaw0 = yaw
             pitch0 = pitch
         case .changed:
-            yaw = yaw0 - Float(t.x) * 0.011          // ★ 0.008→0.011 更跟手
-            pitch = min(0.85, max(-0.05, pitch0 + Float(t.y) * 0.007))
+            yaw = yaw0 - Float(t.x) * 0.014          // ★ 0.011→0.014 更跟手
+            pitch = min(0.85, max(-0.15, pitch0 + Float(t.y) * 0.009))
             applyCamera(animated: false)
         default:
             // 惯性：松手后按速度继续转一点
             let v = g.velocity(in: self)
-            let dy = -Float(v.x) * 0.00045
-            let dp = Float(v.y) * 0.00028
+            let dy = -Float(v.x) * 0.00060
+            let dp = Float(v.y) * 0.00038
             let ny = yaw + dy
-            let np = min(0.85, max(-0.05, pitch + dp))
+            let np = min(0.85, max(-0.15, pitch + dp))
             SCNTransaction.begin()
-            SCNTransaction.animationDuration = 0.55
+            SCNTransaction.animationDuration = 0.7
             SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeOut)
             yaw = ny
             pitch = np
             applyCamera(animated: false)
             SCNTransaction.commit()
-            scheduleCameraReset()                    // 4 秒后自动回固定镜头
+            scheduleCameraReset()                    // 松手后自动回固定镜头
         }
     }
 

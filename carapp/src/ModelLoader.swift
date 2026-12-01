@@ -496,10 +496,17 @@ final class CarSceneView: SCNView {
     private var envCloud: Double = 0.3
 
     /// 外部（ContentView）设置车辆位置 / 云量后调用
+    /// ★ 去重：SwiftUI 每次刷新都会调 updateUIView，参数没变就跳过整段重渲
+    ///   （否则 toast 出现/busy 变化都重摆一遍太阳和天空，可能闪变 + 浪费）
     func applyEnvironment(lat: Double, lon: Double, cloud: Double) {
-        if lat != 0 { envLat = lat }
-        if lon != 0 { envLon = lon }
-        envCloud = max(0, min(1, cloud))
+        let newLat = lat != 0 ? lat : envLat
+        let newLon = lon != 0 ? lon : envLon
+        let newCloud = max(0, min(1, cloud))
+        if abs(newLat - envLat) < 1e-9, abs(newLon - envLon) < 1e-9,
+           abs(newCloud - envCloud) < 0.01 { return }
+        envLat = newLat
+        envLon = newLon
+        envCloud = newCloud
         renderSky()
     }
 

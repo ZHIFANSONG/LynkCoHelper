@@ -61,6 +61,7 @@ struct SettingsView: View {
     @State private var diag = ""
     @State private var diagBusy = false
     @State private var diagOK = false
+    @State private var showConsole = false
 
     var body: some View {
         NavigationStack {
@@ -71,6 +72,7 @@ struct SettingsView: View {
                         credCard
                         diagCard
                         appearanceCard
+                        consoleCard
                         aboutCard
                         Spacer(minLength: 24)
                     }
@@ -80,6 +82,9 @@ struct SettingsView: View {
             }
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $showConsole) {
+                CommandConsoleView(store: store).presentationDetents([.large])
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("取消") { dismiss() }
@@ -302,7 +307,7 @@ struct SettingsView: View {
                 Text("关于")
                     .font(.system(size: 13.5, weight: .semibold))
                     .foregroundStyle(Palette.text(scheme))
-                row("版本", "0.8.1")
+                row("版本", "0.8.2")
                 row("车型", "领克 07 EM-P（DS11）")
                 row("网关", "gric-g-api.geely.com")
                 Text("本 App 通过抓包还原的接口与车辆通信，不是官方客户端。凭据过期（约 7 天）需重新获取。")
@@ -310,6 +315,36 @@ struct SettingsView: View {
                     .foregroundStyle(Palette.sub(scheme).opacity(0.75))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 2)
+            }
+        }
+    }
+
+    // MARK: 指令调试台入口
+
+    private var consoleCard: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 7) {
+                    Image(systemName: "terminal")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Palette.brand)
+                    Text("指令调试台")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(Palette.text(scheme))
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Palette.sub(scheme))
+                }
+                Text("实车验证用：自选业务域 / command / serviceId / 参数，单发一次并原样显示 HTTP 状态码与响应体（含 1000P004 / 1000N001 分流提示）。")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(Palette.sub(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                Haptics.tap()
+                showConsole = true
             }
         }
     }

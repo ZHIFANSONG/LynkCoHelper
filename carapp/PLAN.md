@@ -320,3 +320,4 @@ Release：https://github.com/ZHIFANSONG/LynkCoHelper/releases/download/v0.8.1/Ca
 - 场景固定为 `sky_dusk/env_dusk`，太阳高度 8°、方位 218°，不随定位、天气或自动刷新跳变；车模舞台底部与页面同色衔接。
 - **主界面所有车辆操作仅 UI/本地模型预览**：锁车、能源、空调、车窗只提示；后备箱、寻车、天窗只驱动模型，不调用 `CarCommand`、`store.run` 或 `store.runCharge`。既有 API 和控制代码保留，后续逐项接回。
 - 版本 0.8.4 / build 13。
+- Release: https://github.com/ZHIFANSONG/LynkCoHelper/releases/download/v0.8.4/CarCtrl-unsigned-v0.8.4.ipa

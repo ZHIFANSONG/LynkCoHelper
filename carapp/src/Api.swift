@@ -184,12 +184,15 @@ enum CarApi {
     }
 
     /// 原始请求（回调在主线程）
+    /// trace：可选旁路回调，透出「HTTP 状态码 + 原始响应体」，供指令调试台显示原始返回。
+    /// 正常业务路径不传，行为与旧版完全一致。
     static func raw(method: String,
                     host: String,
                     path: String,
                     query: String? = nil,
                     body: Data? = nil,
                     timeout: TimeInterval = 20,
+                    trace: ((Int, String) -> Void)? = nil,
                     completion: @escaping (Result<[String: Any], ApiError>) -> Void) {
         var comps = URLComponents(string: host + path)!
         if let q = query, !q.isEmpty { comps.percentEncodedQuery = q }
@@ -207,6 +210,12 @@ enum CarApi {
         URLSession.shared.dataTask(with: req) { data, resp, err in
             let done: (Result<[String: Any], ApiError>) -> Void = { r in
                 DispatchQueue.main.async { completion(r) }
+            }
+            // 调试旁路：先透出 HTTP 状态 + 原始响应文本，再走正常解析
+            if let trace = trace {
+                let status = (resp as? HTTPURLResponse)?.statusCode ?? -1
+                let text = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+                DispatchQueue.main.async { trace(status, text) }
             }
             if let err = err {
                 done(.failure(ApiError(code: "NETWORK", message: err.localizedDescription)))
@@ -271,6 +280,20 @@ enum CarApi {
             case .failure(let e): completion(.failure(e))
             }
         }
+    }
+
+    /// 调试用：任意 path + 任意 body 下发，透出 HTTP 状态码与原始响应文本。
+    /// 只给「指令调试台」用，业务按钮仍走 control / chargeControl。
+    static func controlRaw(path: String,
+                           payload: [String: Any],
+                           trace: @escaping (Int, String) -> Void,
+                           completion: @escaping (Result<[String: Any], ApiError>) -> Void) {
+        guard let body = try? JSONSerialization.data(withJSONObject: payload) else {
+            completion(.failure(ApiError(code: "BAD_BODY", message: "报文序列化失败")))
+            return
+        }
+        raw(method: "POST", host: CarConfig.gricG, path: path, body: body,
+            trace: trace, completion: completion)
     }
 
     /// 充电域控制（RCS 走 /ms-charge-manage，不是 /remoteControl）
@@ -347,14 +370,7 @@ enum CarCommand {
 
     /// 极速升温（PAA）
     static func rapidHeat(temp: Double = 28.5, minutes: Int = 90) -> [String: Any] {
-        ["command": "immediately", "serviceId": "PAA",
-         "setting": [
-            "ac": "true", "duration": "\(minutes)",
-            "heat": [["level": "3", "pos": "11"], ["level": "3", "pos": "19"]],
-            "paa": "0", "sw": "true",
-            "temp": String(format: "%.1f", temp),
-            "timerId": "", "vlt": "false",
-         ]]
+        rapidHeatPayload(temp: temp, minutes: minutes)
     }
 
     /// 车窗微开（RWS）
@@ -365,6 +381,15 @@ enum CarCommand {
     static func windowAjar() -> [String: Any] {
         ["command": "start", "serviceId": "RWS",
          "setting": ["serviceParameters": [["key": "target", "value": "window"]]]]
+    }
+
+    /// 天窗控制（RWS，functionType=1 → target=sunroof）
+    /// 逆向依据：GRIRWSFunctionType rawValue 0..5（PROTOCOL.md 第三节），
+    /// 0=window 1=sunroof 2=sunshade 3=ventilate 4=front-charge-lid 5=all。
+    /// 尚未实车验证：若 1000P004，试 command=stop 表示关闭。
+    static func sunroof(open: Bool) -> [String: Any] {
+        ["command": open ? "start" : "stop", "serviceId": "RWS",
+         "setting": ["serviceParameters": [["key": "target", "value": "sunroof"]]]]
     }
 
     /// 寻车：闪灯鸣笛（RHL）
@@ -404,6 +429,9 @@ enum CarCommand {
          "setting": ["serviceParameters": [["key": "rcs.immediately", "value": "1"]]]]
     }
 
+    /// 立即充电（快捷方式：不带 soc，走 chargeControl 域）
+    static func chargeRightNow() -> [String: Any] { chargeImmediately() }
+
     /// 充电口盖开（RDO，back-charge-lid = 打开）
     static func chargeLidOpen() -> [String: Any] {
         ["command": "start", "serviceId": "RDO",
@@ -414,5 +442,19 @@ enum CarCommand {
     static func chargeLidClose() -> [String: Any] {
         ["command": "stop", "serviceId": "RDC",
          "setting": ["serviceParameters": [["key": "key", "value": "front-charge-lid"]]]]
+    }
+
+    /// 快速升温（PAA，command=immediately；逆向自抓包，已实车验证过的形态）
+    /// 静态证据：GRIPreAirConditionerParams，serviceId PAA(42)，
+    /// 顶层字段 ac/heat/paa/sw/temp/vlt 直接平铺在 body 根上。
+    static func rapidHeatPayload(temp: Double = 28.5, minutes: Int = 90) -> [String: Any] {
+        ["command": "immediately", "serviceId": "PAA",
+         "setting": [
+            "ac": "true", "duration": "\(minutes)",
+            "heat": [["level": "3", "pos": "11"], ["level": "3", "pos": "19"]],
+            "paa": "0", "sw": "true",
+            "temp": String(format: "%.1f", temp),
+            "timerId": "", "vlt": "false",
+         ]]
     }
 }

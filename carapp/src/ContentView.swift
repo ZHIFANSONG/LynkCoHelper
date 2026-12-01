@@ -628,9 +628,12 @@ struct ContentView: View {
             }
             FunctionTile(icon: "sun.max.fill",
                          title: "天窗",
-                         subtitle: "轻触展开",
-                         busy: false) {
+                         subtitle: carViewRef.sunroofOpened ? "已展开" : "轻触展开",
+                         busy: store.busyAction == "sunroof") {
+                let willOpen = !carViewRef.sunroofOpened
                 carViewRef.toggleSunroof()
+                store.run("sunroof", CarCommand.sunroof(open: willOpen),
+                          successText: willOpen ? "天窗开启指令已发送" : "天窗关闭指令已发送")
             }
         }
         .padding(.horizontal, 16)
@@ -830,9 +833,9 @@ struct ListRow: View {
 /// 让 SwiftUI 按钮能驱动 SCNView 里的门/尾门/天窗/闪灯动画
 final class CarViewModel: ObservableObject {
     fileprivate weak var view: CarSceneView?
+    @Published fileprivate(set) var sunroofOpened = false
     private var doorsOpen = false
     private var trunkOpen = false
-    private var sunroofOpen = false
 
     func attach(_ v: CarSceneView) { view = v }
 
@@ -845,8 +848,8 @@ final class CarViewModel: ObservableObject {
         view?.setTrunk(open: open)
     }
     func toggleSunroof() {
-        sunroofOpen.toggle()
-        view?.setSunroof(open: sunroofOpen)
+        sunroofOpened.toggle()
+        view?.setSunroof(open: sunroofOpened)
     }
     func flash() { view?.flashLights() }
 }

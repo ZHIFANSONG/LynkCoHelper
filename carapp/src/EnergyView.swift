@@ -196,6 +196,39 @@ struct EnergyView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                HStack(spacing: 10) {
+                    Button {
+                        Haptics.tap()
+                        store.runCharge("chargeNow", CarCommand.chargeImmediately(),
+                                        successText: "立即充电指令已发送")
+                    } label: {
+                        Label("立即充电", systemImage: "bolt.badge.clock")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 9)
+                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Palette.brand.opacity(0.14)))
+                            .foregroundStyle(Palette.brand)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(store.busyAction == "chargeNow")
+
+                    Button {
+                        Haptics.tap()
+                        store.runCharge("lidOpen", CarCommand.chargeLidOpen(),
+                                        successText: "充电口盖开启指令已发送")
+                    } label: {
+                        Label("充电口盖", systemImage: "arrow.up.circle")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 9)
+                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Palette.card2(scheme)))
+                            .foregroundStyle(Palette.text(scheme))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(store.busyAction == "lidOpen")
+                }
             }
         }
     }

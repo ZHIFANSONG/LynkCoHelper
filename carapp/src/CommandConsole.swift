@@ -58,7 +58,7 @@ struct ServiceIdInfo: Identifiable, Hashable {
         .init(index: 32, code: "HPP",   note: "未知"),
         .init(index: 33, code: "RPP",   note: "未知"),
         .init(index: 34, code: "ZAB",   note: "未知"),
-        .init(index: 35, code: "RFD",   note: "后备箱？"),
+        .init(index: 35, code: "RFD",   note: "香氛"),
         .init(index: 36, code: "RCE_2", note: "空调（新）"),
         .init(index: 37, code: "RCE",   note: "空调"),
         .init(index: 38, code: "RSH",   note: "未知"),

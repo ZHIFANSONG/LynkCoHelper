@@ -159,6 +159,7 @@ struct ContentView: View {
     private let pageSubtext = Color.white.opacity(0.52)
     private let pageCard = Color(red: 0.085, green: 0.094, blue: 0.112)
     private let pageCardLight = Color(red: 0.12, green: 0.13, blue: 0.15)
+    private let pageBackground = Color(red: 0.027, green: 0.031, blue: 0.040)
 
     /// UI 阶段：保留控件外观与模型反馈，不下发实车指令。
     private func uiPreview(_ message: String) {
@@ -171,7 +172,7 @@ struct ContentView: View {
                 colors: [
                     Color(red: 0.018, green: 0.025, blue: 0.058),
                     Color(red: 0.035, green: 0.045, blue: 0.080),
-                    Color(red: 0.027, green: 0.031, blue: 0.040)
+                    pageBackground
                 ],
                 startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea()
@@ -368,8 +369,8 @@ struct ContentView: View {
                     .init(color: Color(red: 0.025, green: 0.032, blue: 0.070), location: 0),
                     .init(color: Color(red: 0.075, green: 0.060, blue: 0.105), location: 0.27),
                     .init(color: Color(red: 0.14, green: 0.09, blue: 0.09), location: 0.43),
-                    .init(color: Color(red: 0.035, green: 0.040, blue: 0.055), location: 0.68),
-                    .init(color: Color(red: 0.027, green: 0.031, blue: 0.040), location: 1)
+                    .init(color: Color(red: 0.055, green: 0.048, blue: 0.065), location: 0.68),
+                    .init(color: pageBackground, location: 1)
                 ],
                 startPoint: .top, endPoint: .bottom)
 

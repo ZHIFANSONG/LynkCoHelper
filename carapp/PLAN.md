@@ -310,3 +310,13 @@ Release：https://github.com/ZHIFANSONG/LynkCoHelper/releases/download/v0.8.1/Ca
   - applyEnvironment 去重（SwiftUI 刷新不再每次重渲天空）；
   - 车模加载淡入过渡、toast 不挡点击、PressableButtonStyle 按压缩放反馈（FunctionTile/ListRow/energyBar/paintChip）。
 - Release: https://github.com/ZHIFANSONG/LynkCoHelper/releases/download/v0.8.3/CarCtrl-unsigned-v0.8.3.ipa
+
+## v0.8.4（2026-12-01）深色 UI 重构（控制暂缓）
+
+- 按用户提供的小米 YU7 深色参考图重排首页，主界面改为固定近黑背景、深蓝到暮紫的连续车模舞台、浅色状态栏。
+- 顶栏简化车型与状态图标；删除白底续航/电量/油量卡，改为大字号续航与单条细绿进度条；数据未加载时显示「—」，不再显示假 0。
+- 车模镜头拉远并略微抬高，默认保持完整车身与下方留白；保留拖动和自动回正，限制最小缩放，避免车头出画。
+- 四个圆形操作按钮改为四等分无文字图标；暗色双卡片、车窗/天窗辅助入口和底部行统一视觉。
+- 场景固定为 `sky_dusk/env_dusk`，太阳高度 8°、方位 218°，不随定位、天气或自动刷新跳变；车模舞台底部与页面同色衔接。
+- **主界面所有车辆操作仅 UI/本地模型预览**：锁车、能源、空调、车窗只提示；后备箱、寻车、天窗只驱动模型，不调用 `CarCommand`、`store.run` 或 `store.runCharge`。既有 API 和控制代码保留，后续逐项接回。
+- 版本 0.8.4 / build 13。

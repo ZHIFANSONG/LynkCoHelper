@@ -298,3 +298,15 @@ Release：https://github.com/ZHIFANSONG/LynkCoHelper/releases/download/v0.8.1/Ca
 - `src/EnergyView.swift`：充电卡第二行「立即充电」（RCS rcs.immediately）+「充电口盖」（RDO back-charge-lid）。
 - `src/SettingsView.swift`：设置页加「指令调试台」入口（sheet 弹出）。
 - 版本 0.8.2 / build 11。Release：v0.8.2。
+
+## v0.8.3（2026-12-01）后备箱真指令 + 动效衔接修复
+
+- 后备箱按钮接入真指令（PROTOCOL_TRUNK.md 逆向结论）：主推开=RDU/关=RDL（command 恒 start，`[{"key":"target","value":"trunk"}]`）；`trunkOpenDedicated()/trunkCloseDedicated()` RTU/RTL 电动尾门备选。实车若只听锁扣响不升起 → 换 RTU/RTL。
+- RFD(35) 更正为香氛（CommandConsole 表 + PROTOCOL.md 九节增补）。
+- 动效/衔接修复：
+  - `carViewRef` @State→@StateObject（修天窗 tile subtitle 永不刷新的 bug）；
+  - 车模姿势与真实状态同步（onChange trunkOpen/doorOpenAny → syncFromStatus，30 秒自动刷新也会回正）；
+  - 指令失败回滚（run/runCharge 加 onFailure：解锁/后备箱/天窗预演动画失败退回）；
+  - applyEnvironment 去重（SwiftUI 刷新不再每次重渲天空）；
+  - 车模加载淡入过渡、toast 不挡点击、PressableButtonStyle 按压缩放反馈（FunctionTile/ListRow/energyBar/paintChip）。
+- Release: https://github.com/ZHIFANSONG/LynkCoHelper/releases/download/v0.8.3/CarCtrl-unsigned-v0.8.3.ipa

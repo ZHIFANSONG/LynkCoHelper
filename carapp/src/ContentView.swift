@@ -139,7 +139,6 @@ final class CarStore: ObservableObject {
 }
 
 struct ContentView: View {
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var phase
     @StateObject private var store = CarStore()
     @State private var sceneModel: CarModel?
@@ -168,11 +167,17 @@ struct ContentView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
+            // 全屏单一渐变：上深蓝→暮紫→地平线暖橙→近黑→页面底色。
+            // 天空由页面渐变直接提供（SceneKit 背景透明），暖橙带位置对准车模地平线。
             LinearGradient(
-                colors: [
-                    Color(red: 0.018, green: 0.025, blue: 0.058),
-                    Color(red: 0.035, green: 0.045, blue: 0.080),
-                    pageBackground
+                stops: [
+                    .init(color: Color(red: 0.010, green: 0.014, blue: 0.045), location: 0.00),
+                    .init(color: Color(red: 0.045, green: 0.040, blue: 0.105), location: 0.14),
+                    .init(color: Color(red: 0.135, green: 0.085, blue: 0.150), location: 0.26),
+                    .init(color: Color(red: 0.400, green: 0.205, blue: 0.135), location: 0.36),
+                    .init(color: Color(red: 0.130, green: 0.085, blue: 0.085), location: 0.46),
+                    .init(color: Color(red: 0.050, green: 0.045, blue: 0.060), location: 0.58),
+                    .init(color: pageBackground, location: 0.72),
                 ],
                 startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea()
@@ -189,6 +194,7 @@ struct ContentView: View {
                     }
                     actionRow
                     pager
+                    energyBars
                     bigCards
                     assistRow
                     listRows
@@ -364,15 +370,7 @@ struct ContentView: View {
 
     private var carStage: some View {
         ZStack(alignment: .bottomLeading) {
-            LinearGradient(
-                stops: [
-                    .init(color: Color(red: 0.025, green: 0.032, blue: 0.070), location: 0),
-                    .init(color: Color(red: 0.075, green: 0.060, blue: 0.105), location: 0.27),
-                    .init(color: Color(red: 0.14, green: 0.09, blue: 0.09), location: 0.43),
-                    .init(color: Color(red: 0.055, green: 0.048, blue: 0.065), location: 0.68),
-                    .init(color: pageBackground, location: 1)
-                ],
-                startPoint: .top, endPoint: .bottom)
+            // 天空与地平线由 body 的全屏渐变直接透出（SceneKit 背景透明），不再另铺渐变
 
             if let m = sceneModel {
                 SceneKitCarView(model: m, paint: store.paint, ref: carViewRef,
@@ -475,40 +473,82 @@ struct ContentView: View {
         .padding(.top, 14)
     }
 
-    // MARK: 两张并排大卡
+    // MARK: 电量/油量双横条（参考图 2：点击切换显示模式）
+
+    private var energyBars: some View {
+        VStack(spacing: 10) {
+            energyBar(
+                icon: "bolt.fill", tint: accentBlue, title: "电量",
+                value: store.loaded
+                    ? (evMode == 0 ? String(format: "%.0f%%", store.status.chargeLevel)
+                                  : String(format: "%.0f km", store.status.distanceToEmpty))
+                    : "—",
+                fraction: store.status.chargeLevel / 100,
+                dot: store.status.chargeStatus == 1 ? accentBlue : Color.white.opacity(0.35)) {
+                evMode = (evMode + 1) % 2
+            }
+            energyBar(
+                icon: "fuelpump.fill", tint: Palette.brand, title: "油量",
+                value: store.loaded
+                    ? (fuelMode == 0 ? String(format: "%.0f%%", store.status.fuelLevelPct)
+                          : fuelMode == 1 ? String(format: "%.0f km", store.status.fuelRange)
+                          : String(format: "%.1f L", store.status.fuelLevel))
+                    : "—",
+                fraction: store.status.fuelLevelPct / 100,
+                dot: Palette.brand) {
+                fuelMode = (fuelMode + 1) % 3
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+    }
+
+    /// 一条横向能源条：左图标+标题，右数值+状态点，底部细进度线；点击切换显示模式
+    private func energyBar(icon: String, tint: Color, title: String,
+                           value: String, fraction: Double, dot: Color,
+                           onTap: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.tap()
+            onTap()
+        } label: {
+            VStack(spacing: 9) {
+                HStack(spacing: 9) {
+                    Image(systemName: icon)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(tint)
+                        .frame(width: 18)
+                    Text(title)
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(pageText.opacity(0.86))
+                    Spacer()
+                    Text(value)
+                        .font(.system(size: 15, weight: .semibold, design: .rounded))
+                        .foregroundStyle(pageText)
+                        .contentTransition(.numericText())
+                    Circle().fill(dot).frame(width: 3.5, height: 3.5)
+                }
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.08))
+                        Capsule()
+                            .fill(tint.opacity(0.9))
+                            .frame(width: max(3, geo.size.width * min(1, max(0, fraction))))
+                    }
+                }
+                .frame(height: 3)
+                .animation(.easeOut(duration: 0.5), value: fraction)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 13)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(pageCard))
+        }
+        .buttonStyle(PressableButtonStyle())
+    }
+
+    // MARK: 两张并排大卡（电量已上移为 energyBars，这里保留温度与总里程）
 
     private var bigCards: some View {
         HStack(spacing: 12) {
-            BigCard {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                Text(store.loaded ? String(format: "%.0f", store.status.chargeLevel) : "—")
-                                    .font(.system(size: 36, weight: .light, design: .rounded))
-                                Text(store.status.chargeStatus == 1 ? "充电中" : "电量")
-                                    .font(.system(size: 12, weight: .regular))
-                                    .foregroundStyle(pageSubtext)
-                            }
-                            Text(store.loaded ? "动力电池" : "等待车辆数据")
-                                .font(.system(size: 12))
-                                .foregroundStyle(pageSubtext)
-                        }
-                        Spacer()
-                        Image(systemName: store.status.chargeStatus == 1 ? "bolt.car" : "bolt.slash")
-                            .font(.system(size: 20, weight: .light))
-                            .foregroundStyle(pageSubtext)
-                            .padding(.top, 5)
-                    }
-                    Spacer(minLength: 22)
-                    Text(store.loaded ? String(format: "纯电续航 %.0f km", store.status.distanceToEmpty) : "—")
-                        .font(.system(size: 13))
-                        .foregroundStyle(pageText.opacity(0.82))
-                }
-                .foregroundStyle(pageText)
-                .frame(height: 122)
-            }
-
             BigCard {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .top) {
@@ -539,7 +579,7 @@ struct ContentView: View {
                         .buttonStyle(.plain)
                     }
                     Spacer(minLength: 22)
-                    Text("预设温度 22.0°")
+                    Text(store.loaded ? String(format: "总里程 %.0f km", store.status.odometer) : "—")
                         .font(.system(size: 13))
                         .foregroundStyle(pageText.opacity(0.82))
                 }
@@ -586,7 +626,7 @@ struct ContentView: View {
         VStack(spacing: 0) {
             ListRow(icon: "clock", title: "预约",
                     value: store.status.chargeStatus == 1 ? "正在充电" : "未预约") {}
-            Divider().overlay(Palette.line(scheme)).padding(.leading, 50)
+            Divider().overlay(Color.white.opacity(0.08)).padding(.leading, 50)
             ListRow(icon: "key.fill", title: "钥匙",
                     value: store.hasToken ? "已连接" : "未连接") {
                 showSettings = true
@@ -612,7 +652,6 @@ struct CircleAction: View {
     let filled: Bool
     var action: () -> Void
 
-    @Environment(\.colorScheme) private var scheme
     @State private var pressed = false
 
     var body: some View {
@@ -650,7 +689,6 @@ struct CircleAction: View {
 }
 
 struct BigCard<Content: View>: View {
-    @Environment(\.colorScheme) private var scheme
     private let content: Content
 
     init(@ViewBuilder content: () -> Content) {
@@ -675,7 +713,6 @@ struct FunctionTile: View {
     let busy: Bool
     var action: () -> Void
 
-    @Environment(\.colorScheme) private var scheme
     @State private var pressed = false
 
     var body: some View {
@@ -686,22 +723,22 @@ struct FunctionTile: View {
             HStack(spacing: 10) {
                 Image(systemName: icon)
                     .font(.system(size: 17, weight: .regular))
-                    .foregroundStyle(Palette.text(scheme).opacity(0.9))
+                    .foregroundStyle(Color.white.opacity(0.9))
                     .frame(width: 26)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title)
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Palette.text(scheme))
+                        .foregroundStyle(Color.white)
                     Text(subtitle)
                         .font(.system(size: 10.5))
-                        .foregroundStyle(Palette.sub(scheme))
+                        .foregroundStyle(Color.white.opacity(0.52))
                 }
                 Spacer()
                 if busy { ProgressView().scaleEffect(0.6) }
                 else {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Palette.sub(scheme).opacity(0.7))
+                        .foregroundStyle(Color.white.opacity(0.38))
                 }
             }
             .padding(.horizontal, 14)
@@ -709,11 +746,7 @@ struct FunctionTile: View {
             .frame(maxWidth: .infinity)
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Palette.card(scheme))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(Palette.line(scheme), lineWidth: 0.8)
-                    )
+                    .fill(Color(red: 0.085, green: 0.094, blue: 0.112))
             )
             .opacity(pressed ? 0.8 : 1.0)                    // ★ 按压反馈
             .scaleEffect(pressed ? 0.98 : 1.0)
@@ -738,8 +771,6 @@ struct ListRow: View {
     let value: String
     var action: () -> Void
 
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
         Button {
             Haptics.tap()
@@ -748,18 +779,18 @@ struct ListRow: View {
             HStack(spacing: 12) {
                 Image(systemName: icon)
                     .font(.system(size: 15, weight: .regular))
-                    .foregroundStyle(Palette.text(scheme).opacity(0.85))
+                    .foregroundStyle(Color.white.opacity(0.85))
                     .frame(width: 26)
                 Text(title)
                     .font(.system(size: 14, weight: .regular))
-                    .foregroundStyle(Palette.text(scheme))
+                    .foregroundStyle(Color.white)
                 Spacer()
                 Text(value)
                     .font(.system(size: 12.5))
-                    .foregroundStyle(Palette.sub(scheme))
+                    .foregroundStyle(Color.white.opacity(0.52))
                 Image(systemName: "chevron.right")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Palette.sub(scheme).opacity(0.6))
+                    .foregroundStyle(Color.white.opacity(0.32))
             }
             .padding(.horizontal, 16)
             .frame(height: 52)
@@ -828,11 +859,9 @@ struct SceneKitCarView: UIViewRepresentable {
     var lat: Double = 0
     var lon: Double = 0
     var cloud: Double = 0.3
-    @Environment(\.colorScheme) private var scheme
 
     func makeUIView(context: Context) -> CarSceneView {
         let v = CarSceneView(frame: .zero)
-        v.sceneDayMode = (scheme != .dark)
         v.load(model, paint: UIColor(paint))
         v.startTurntable(false)
         v.applyEnvironment(lat: lat, lon: lon, cloud: cloud)
@@ -842,7 +871,6 @@ struct SceneKitCarView: UIViewRepresentable {
 
     func updateUIView(_ uiView: CarSceneView, context: Context) {
         uiView.setPaint(UIColor(paint))
-        uiView.sceneDayMode = (scheme != .dark)
         uiView.applyEnvironment(lat: lat, lon: lon, cloud: cloud)
     }
 }

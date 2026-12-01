@@ -28,6 +28,7 @@ swiftc -sdk "$SDK" \
   -framework CoreLocation \
   -framework Foundation \
   "$SRC"/AppMain.swift \
+  "$SRC"/CommandConsole.swift \
   "$SRC"/ContentView.swift \
   "$SRC"/Design.swift \
   "$SRC"/ModelLoader.swift \

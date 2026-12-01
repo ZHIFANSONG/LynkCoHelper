@@ -47,12 +47,19 @@ enum Prefs {
     }
 }
 
+// MARK: - 固定深色配色（与 ContentView 主界面一致）
+
+private let pageBG = Color(red: 0.027, green: 0.031, blue: 0.040)
+private let cardBG2 = Color(red: 0.12, green: 0.13, blue: 0.15)
+private let lineColor = Color.white.opacity(0.08)
+private let mainText = Color.white
+private let subText = Color.white.opacity(0.52)
+
 // MARK: - 设置页
 
 struct SettingsView: View {
     @ObservedObject var store: CarStore
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
 
     @AppStorage("appearance") private var appearance = "auto"
     @State private var token = Prefs.token
@@ -66,7 +73,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                Palette.bg(scheme).ignoresSafeArea()
+                pageBG.ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 14) {
                         credCard
@@ -89,7 +96,7 @@ struct SettingsView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("取消") { dismiss() }
                         .font(.system(size: 14))
-                        .foregroundStyle(Palette.sub(scheme))
+                        .foregroundStyle(subText)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("保存") { save() }
@@ -111,41 +118,41 @@ struct SettingsView: View {
                         .foregroundStyle(Palette.brand)
                     Text("登录凭据")
                         .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(Palette.text(scheme))
+                        .foregroundStyle(mainText)
                     Spacer()
                     Text(Prefs.looksValidToken(token) ? "格式看起来对" : "还没填")
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(Prefs.looksValidToken(token)
-                                         ? Palette.brand : Palette.sub(scheme))
+                                         ? Palette.brand : subText)
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(Capsule().fill(
-                            (Prefs.looksValidToken(token) ? Palette.brand : Palette.sub(scheme))
+                            (Prefs.looksValidToken(token) ? Palette.brand : subText)
                                 .opacity(0.12)))
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("accessToken")
                         .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(Palette.sub(scheme))
+                        .foregroundStyle(subText)
                     ZStack(alignment: .topLeading) {
                         if token.isEmpty {
                             Text("粘贴 JWT（不带 bearer）")
                                 .font(.system(size: 12, design: .monospaced))
-                                .foregroundStyle(Palette.sub(scheme).opacity(0.6))
+                                .foregroundStyle(subText.opacity(0.6))
                                 .padding(.horizontal, 10).padding(.vertical, 11)
                         }
                         TextEditor(text: $token)
                             .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(Palette.text(scheme))
+                            .foregroundStyle(mainText)
                             .scrollContentBackground(.hidden)
                             .frame(height: showToken ? 130 : 74)
                             .padding(.horizontal, 6).padding(.vertical, 4)
                             .opacity(showToken ? 1 : 0.55)
                     }
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Palette.card2(scheme)))
+                        .fill(cardBG2))
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Palette.line(scheme), lineWidth: 1))
+                        .strokeBorder(lineColor, lineWidth: 1))
                     .onTapGesture { showToken = true }
 
                     HStack(spacing: 14) {
@@ -157,11 +164,11 @@ struct SettingsView: View {
                             .foregroundStyle(Palette.brand)
                         Button("清空") { token = "" }
                             .font(.system(size: 11))
-                            .foregroundStyle(Palette.sub(scheme))
+                            .foregroundStyle(subText)
                         Spacer()
                         Text("\(token.count) 字符")
                             .font(.system(size: 10.5))
-                            .foregroundStyle(Palette.sub(scheme))
+                            .foregroundStyle(subText)
                     }
                     .buttonStyle(.plain)
                 }
@@ -169,20 +176,20 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("deviceId")
                         .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(Palette.sub(scheme))
+                        .foregroundStyle(subText)
                     TextField("36 位 UUID", text: $deviceID)
                         .font(.system(size: 11, design: .monospaced))
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .foregroundStyle(Palette.text(scheme))
+                        .foregroundStyle(mainText)
                         .padding(.horizontal, 10).padding(.vertical, 9)
                         .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Palette.card2(scheme)))
+                            .fill(cardBG2))
                         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Palette.line(scheme), lineWidth: 1))
+                            .strokeBorder(lineColor, lineWidth: 1))
                     Text("必须与签发 token 的那台设备一致，否则签名能过但网关判 token 无效")
                         .font(.system(size: 10))
-                        .foregroundStyle(Palette.sub(scheme).opacity(0.75))
+                        .foregroundStyle(subText.opacity(0.75))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -200,7 +207,7 @@ struct SettingsView: View {
                         .foregroundStyle(Palette.brand)
                     Text("外观")
                         .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(Palette.text(scheme))
+                        .foregroundStyle(mainText)
                 }
                 Picker("", selection: $appearance) {
                     Text("跟随系统").tag("auto")
@@ -223,14 +230,14 @@ struct SettingsView: View {
                         .foregroundStyle(Palette.brand)
                     Text("连通性自检")
                         .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(Palette.text(scheme))
+                        .foregroundStyle(mainText)
                     Spacer()
                     if diagBusy { ProgressView().scaleEffect(0.7) }
                 }
 
                 Text("用一个只读请求测 token 和签名是否被网关接受，不会给车发任何指令。")
                     .font(.system(size: 10.5))
-                    .foregroundStyle(Palette.sub(scheme))
+                    .foregroundStyle(subText)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Button {
@@ -255,7 +262,7 @@ struct SettingsView: View {
                         .padding(9)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(Palette.card2(scheme)))
+                            .fill(cardBG2))
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
@@ -306,13 +313,13 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text("关于")
                     .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(Palette.text(scheme))
-                row("版本", "0.8.4")
+                    .foregroundStyle(mainText)
+                row("版本", "0.8.5")
                 row("车型", "领克 07 EM-P（DS11）")
                 row("网关", "gric-g-api.geely.com")
                 Text("本 App 通过抓包还原的接口与车辆通信，不是官方客户端。凭据过期（约 7 天）需重新获取。")
                     .font(.system(size: 10))
-                    .foregroundStyle(Palette.sub(scheme).opacity(0.75))
+                    .foregroundStyle(subText.opacity(0.75))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 2)
             }
@@ -330,15 +337,15 @@ struct SettingsView: View {
                         .foregroundStyle(Palette.brand)
                     Text("指令调试台")
                         .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(Palette.text(scheme))
+                        .foregroundStyle(mainText)
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Palette.sub(scheme))
+                        .foregroundStyle(subText)
                 }
                 Text("实车验证用：自选业务域 / command / serviceId / 参数，单发一次并原样显示 HTTP 状态码与响应体（含 1000P004 / 1000N001 分流提示）。")
                     .font(.system(size: 10.5))
-                    .foregroundStyle(Palette.sub(scheme))
+                    .foregroundStyle(subText)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .contentShape(Rectangle())
@@ -351,10 +358,10 @@ struct SettingsView: View {
 
     private func row(_ k: String, _ v: String) -> some View {
         HStack {
-            Text(k).font(.system(size: 11.5)).foregroundStyle(Palette.sub(scheme))
+            Text(k).font(.system(size: 11.5)).foregroundStyle(subText)
             Spacer()
             Text(v).font(.system(size: 11.5, design: .monospaced))
-                .foregroundStyle(Palette.text(scheme))
+                .foregroundStyle(mainText)
         }
     }
 

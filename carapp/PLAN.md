@@ -289,3 +289,12 @@ Release：https://github.com/ZHIFANSONG/LynkCoHelper/releases/download/v0.8.1/Ca
 
 - v0.5.0 (2026-11-23): https://github.com/ZHIFANSONG/LynkCoHelper/releases/download/v0.5.0/CarCtrl-unsigned-v0.5.0.ipa
 - v0.8.1 (2026-11-24): https://github.com/ZHIFANSONG/LynkCoHelper/releases/download/v0.8.1/CarCtrl-unsigned-v0.8.1.ipa
+
+## v0.8.2（2026-12-01）指令调试台 + 天窗/立即充电/充电口盖接入
+
+- 新增 `src/CommandConsole.swift`：指令调试台（53 项 serviceId 全表、业务域/命令/参数自由组合、报文预览、单发、HTTP 状态码 + 原始响应体展示、1000P004/1000N001 分流提示）。
+- `src/Api.swift`：`raw` 加 trace 透出状态码与响应体；新增 `controlRaw(path:payload:trace:)`；`CarCommand.sunroof(open:)`（RWS target=sunroof）；`chargeRightNow()` 别名；`rapidHeatPayload` 消重。
+- `src/ContentView.swift`：天窗 tile 接实车指令（开/关 + 车模动画同步）；`CarViewModel.sunroofOpened` 改 @Published。
+- `src/EnergyView.swift`：充电卡第二行「立即充电」（RCS rcs.immediately）+「充电口盖」（RDO back-charge-lid）。
+- `src/SettingsView.swift`：设置页加「指令调试台」入口（sheet 弹出）。
+- 版本 0.8.2 / build 11。Release：v0.8.2。

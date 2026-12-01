@@ -495,19 +495,9 @@ final class CarSceneView: SCNView {
     private var envLon: Double = 113.70
     private var envCloud: Double = 0.3
 
-    /// 外部（ContentView）设置车辆位置 / 云量后调用
-    /// ★ 去重：SwiftUI 每次刷新都会调 updateUIView，参数没变就跳过整段重渲
-    ///   （否则 toast 出现/busy 变化都重摆一遍太阳和天空，可能闪变 + 浪费）
+    /// UI 阶段不随定位或天气变化，避免滚动/刷新时重复渲染暮景。
     func applyEnvironment(lat: Double, lon: Double, cloud: Double) {
-        let newLat = lat != 0 ? lat : envLat
-        let newLon = lon != 0 ? lon : envLon
-        let newCloud = max(0, min(1, cloud))
-        if abs(newLat - envLat) < 1e-9, abs(newLon - envLon) < 1e-9,
-           abs(newCloud - envCloud) < 0.01 { return }
-        envLat = newLat
-        envLon = newLon
-        envCloud = newCloud
-        renderSky()
+        if scene != nil { return }
     }
 
     /// 时间流逝后重新渲染（太阳位置随时间走）
@@ -687,36 +677,26 @@ final class CarSceneView: SCNView {
         return (elevation, azimuth)
     }
 
-    /// 按真实太阳位置 + 云量重渲天空/太阳/雾/环境反射（"动态太阳光线"）
+    /// 固定暮景：天空、太阳、雾与环境反射保持同一视觉状态。
     private func renderSky() {
         guard let scene = self.scene else { return }
-        let sunPos = solarPosition()
-        let el = sunPos.elevation
         let cloud = envCloud
+        let el = 8.0
 
-        // —— 天空贴图：高度角分档（白天 / 晨昏 / 夜晚），云量偏移分档边界 ——
-        let dayBias = cloud * 8.0            // 阴天提前进入黄昏观感
-        let skyName: String
-        let envName: String
-        if el > 10 + dayBias {
-            skyName = "sky_day"; envName = "env_day"
-        } else if el > -5 - dayBias {
-            skyName = "sky_dusk"; envName = "env_dusk"
-        } else {
-            skyName = "sky_night"; envName = "env_night"
-        }
+        let skyName = "sky_dusk"
+        let envName = "env_dusk"
         if let skyImg = CarSceneView.tex(skyName) {
             skyNode?.geometry?.firstMaterial?.diffuse.contents = skyImg
             skyNode?.geometry?.firstMaterial?.emission.contents = skyImg
             skyNode?.geometry?.firstMaterial?.emission.intensity = 1.0 - 0.35 * cloud
         }
         // 天空球随方位角旋转：把贴图的暖光带转到太阳方向
-        skyNode?.eulerAngles = SCNVector3(0, Float((sunPos.azimuth - 210) * .pi / 180.0), 0)
+        skyNode?.eulerAngles = SCNVector3(0, 0, 0)
 
         // —— 太阳直射光：方向 = 真实高度角/方位角，颜色与强度随高度角/云量 ——
         if let sNode = sunNode, let sun = sNode.light {
             let elR = Float(sunElRad(el))
-            let azR = Float(sunPos.azimuth * .pi / 180.0)
+            let azR = Float(218 * .pi / 180.0)
             let d: Float = 80
             sNode.position = SCNVector3(d * cos(elR) * sin(azR),
                                         max(d * sin(elR), 6),      // 贴地平线时压低，避免穿地
@@ -742,14 +722,8 @@ final class CarSceneView: SCNView {
         }
 
         // —— 雾 / 环境反射随天空档位 ——
-        let fog: UIColor
-        if el > 10 + dayBias {
-            fog = UIColor(red: 0.72, green: 0.78, blue: 0.88, alpha: 1)
-        } else if el > -5 - dayBias {
-            fog = UIColor(red: 0.86, green: 0.66, blue: 0.56, alpha: 1)
-        } else {
-            fog = UIColor(red: 0.12, green: 0.13, blue: 0.20, alpha: 1)
-        }
+        // 雾与地面固定融入暮景，不随实时天空档位跳变。
+        let fog = UIColor(red: 0.19, green: 0.14, blue: 0.19, alpha: 1)
         scene.fogColor = fog
 
         if let envImg = CarSceneView.tex(envName) {
@@ -890,11 +864,11 @@ final class CarSceneView: SCNView {
                                   (b.min.y + b.max.y) / 2,
                                   (b.min.z + b.max.z) / 2)
         extent = max(b.max.x - b.min.x, max(b.max.y - b.min.y, b.max.z - b.min.z))
-        target = SIMD3<Float>(center.x, center.y + extent * 0.05, center.z)
-        radius = extent * 1.42          // 车占画面约 3/4 宽（参考图比例）
+        target = SIMD3<Float>(center.x, center.y + extent * 0.02, center.z)
+        radius = extent * 1.72          // 拉远镜头，保留整车和地面留白
         radius0 = radius
         yaw = 2.52                      // 前 3/4，车头朝画面左
-        pitch = 0.20
+        pitch = 0.25
         yaw0 = yaw
         pitch0 = pitch
         defaultYaw = yaw                // ★ 固定镜头基准（自动回归用）
@@ -990,7 +964,7 @@ final class CarSceneView: SCNView {
             resetWork?.cancel()
             radius0 = radius
         case .changed:
-            radius = min(extent * 2.6, max(extent * 0.72, radius0 / Float(g.scale)))
+            radius = min(extent * 2.6, max(extent * 0.9, radius0 / Float(g.scale)))
             applyCamera(animated: false)
         default:
             scheduleCameraReset()

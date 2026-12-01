@@ -321,3 +321,16 @@ Release：https://github.com/ZHIFANSONG/LynkCoHelper/releases/download/v0.8.1/Ca
 - **主界面所有车辆操作仅 UI/本地模型预览**：锁车、能源、空调、车窗只提示；后备箱、寻车、天窗只驱动模型，不调用 `CarCommand`、`store.run` 或 `store.runCharge`。既有 API 和控制代码保留，后续逐项接回。
 - 版本 0.8.4 / build 13。
 - Release: https://github.com/ZHIFANSONG/LynkCoHelper/releases/download/v0.8.4/CarCtrl-unsigned-v0.8.4.ipa
+
+## v0.8.5（2026-12-01）界面融合 + 动态太阳 + 双横条
+
+按用户截图反馈七点整改：界面不割裂、滑动跟手、固定镜头自动回归、大理石微反射地面、电量/油量双横条、顶部光源温润车漆、动态太阳光线。
+
+- **单一渐变融合**：删除 SceneKit 天空穹顶与太阳圆盘，场景背景透明，由全屏单一 `LinearGradient` 直接提供天空（上深蓝→暮紫→地平线暖橙峰→近黑→页面底色），车模、信息栏、卡片共用同一背景，消除割裂。
+- **动态太阳**：`renderSky()` 按真实太阳高度角/方位角（NOAA `solarPosition`，UTC+8）摆太阳方向光，颜色日落橙→正午暖白、强度随高度角/云量衰减；雾色、环境反射图（env_day/env_dusk）、`lightingEnvironment` 同步切换。修复 v0.8.4 的 `applyEnvironment` bug（scene 判空导致永远早退）。
+- **大理石地面**：贴图平铺 7→3、roughness 0.26→0.16、specular 0.90、transparency 0.90、倒影 opacity 0.16→0.35，地面微微反射车身。
+- **顶部光源**：保留 `.area` 主光 40×20（1900 流明，(1,0.98,0.95)）+ 柔和环境光，bloom/threshold/vignette 微调（0.11/1.5/0.14），车漆温润如玉。
+- **滑动跟手**：手势只在「近乎纯纵向快速滑动」时让给 ScrollView，其余全认领；yaw/pitch 系数提高到 0.014/0.009，pitch 下限 -0.15；惯性时长 0.7s 更顺滑；松手 7 秒后自动回归默认镜头（yaw 2.52/pitch 0.20，0.9s 复位）。
+- **双横条**：新增 `energyBars` —— 电量条（百分比⇄纯电续航 km 点击切换，充电中蓝点亮）与油量条（百分比⇄燃油续航 km⇄剩余升数三态点击切换），3pt 底线进度 + `contentTransition(.numericText())` 数值动画。
+- **二级界面深色统一**：EnergyView/FindCarView/SettingsView 删除系统浅/深色分支，全部固定深色硬编码，与主界面一致。
+- 版本 0.8.5 / build 14。

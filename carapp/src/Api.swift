@@ -392,6 +392,35 @@ enum CarCommand {
          "setting": ["serviceParameters": [["key": "target", "value": "sunroof"]]]]
     }
 
+    // MARK: 后备箱（逆向：GRITrunkLockParams，PROTOCOL_TRUNK.md，2026-12-01）
+
+    /// 开后备箱（主推组 commandType=0 → lock=false → RDU）
+    /// 逆向：init(lock:cmdVersionType:commandType:) @0x4178C，command 恒 "start"；
+    /// serviceParameters 由 getter @0x418F4 拼出 [{"key":"target","value":"trunk"}]。
+    /// 若实车只听到锁扣响、门不升起 → 用 trunkOpenDedicated()（RTU 电动尾门通道）。
+    static func trunkOpen() -> [String: Any] {
+        ["command": "start", "serviceId": "RDU",
+         "setting": ["serviceParameters": [["key": "target", "value": "trunk"]]]]
+    }
+
+    /// 关后备箱（主推组：lock=true → RDL）
+    static func trunkClose() -> [String: Any] {
+        ["command": "start", "serviceId": "RDL",
+         "setting": ["serviceParameters": [["key": "target", "value": "trunk"]]]]
+    }
+
+    /// 开后备箱（部件专用通道 commandType=1 → RTU，电动尾门升起）
+    static func trunkOpenDedicated() -> [String: Any] {
+        ["command": "start", "serviceId": "RTU",
+         "setting": ["serviceParameters": [["key": "target", "value": "trunk"]]]]
+    }
+
+    /// 关后备箱（部件专用通道 commandType=1 → RTL，电动尾门落下）
+    static func trunkCloseDedicated() -> [String: Any] {
+        ["command": "start", "serviceId": "RTL",
+         "setting": ["serviceParameters": [["key": "target", "value": "trunk"]]]]
+    }
+
     /// 寻车：闪灯鸣笛（RHL）
     /// 逆向依据：GRIFlashHornParams.serviceParameters 由 type 枚举拼出
     /// key=hrl, value ∈ {horn, light-flash, horn-light-flash}

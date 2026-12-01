@@ -250,3 +250,22 @@ curl -s -X POST 'https://<gric-host>/ms-remote-control/api/v1.0/remoteControl/co
 | `GRIFlashHornType.init(rawValue:)` | `0x46ae0`（thunk `0x4bc98`） |
 
 `work/ios_ext/GRIRemoteIOV.strs.txt` 行号：1329 `/ms-charge-manage/api/v1.0/charge/control`、1330 v1.1、1328 `serviceParameters`、1331/1332 `GRIChargeServiceParams`、27696–27700 mangled 初始化器、3060/3061 `setBookingCharge` v2.0/v2.1。
+
+---
+
+## 九、后备箱（2026-12-01 增补，详见 PROTOCOL_TRUNK.md）
+
+- **`RFD`(35) 是香氛**，不是后备箱（`GRIFragranceParams.init` @`0x6C29C` 唯一 `mov #0x23` 写 serviceId 槽 + getter 拼的是 `channel_*` 字段；Android dex 串 `CarAbnormal_RFDoor`/`RFDoor_Win` 佐证 RF=Rear/F…Door 与 trunk 控制无关）。
+- 后备箱走 `GRITrunkLockParams.init(lock:cmdVersionType:commandType:)` @`0x4178C`：
+  | lock | cmdVer | cmdType | serviceId |
+  |---|---|---|---|
+  | false(开) | 0 | 0 | **RDU(8)** |
+  | true(关) | 0 | 0 | **RDL(6)** |
+  | false | 0/1 | 1 | **RTU(10)** 电动尾门升起 |
+  | true | 0/1 | 1 | **RTL(9)** 电动尾门落下 |
+  | false | 1 | 0 | RDU_2(7)（旧协议） |
+  | true | 1 | 0 | RDL_2(5)（旧协议） |
+- `command` 恒 `"start"`（开、关都发 start）；`serviceParameters` 恒 `[{"key":"target","value":"trunk"}]`（getter @`0x418F4` 逐指令还原 + door/hood/tank-flap 同族对照）。
+- App 常规路径（车控分发器 `0x102AC52C4` trunk case）恒 `cmdVersionType=0, commandType=0` ⇒ 主推 RDU/RDL；ICC 通道才走 RTU/RTL。
+- Swift 接入：`CarCommand.trunkOpen()/trunkClose()/trunkOpenDedicated()/trunkCloseDedicated()`（Api.swift）。
+- 待实车验证：先试 RDU/RDL；若只听锁扣响门不升起 → 换 RTU/RTL。

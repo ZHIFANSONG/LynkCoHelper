@@ -450,8 +450,10 @@ struct ContentView: View {
         }
         .frame(height: UIScreen.main.bounds.height * 0.46)
         .contentShape(Rectangle())
-        .animation(.easeOut(duration: 0.45), value: sceneModel.map { ObjectIdentifier(m: }) ?? nil)  // 加载完成过渡
+        .animation(.easeOut(duration: 0.45), value: sceneModelLoaded)  // 加载完成过渡
     }
+
+    private var sceneModelLoaded: Bool { sceneModel != nil }
 
     private var paintChip: some View {
         Button {
